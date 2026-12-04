@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지뢰찾기</title>
+<script>
+/* 첫 그림 전에 테마 결정(깜빡임 방지): 저장값 > 시스템 설정 */
+(function(){var t=null;try{t=localStorage.getItem('ms_theme');}catch(e){}
+if(!t){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+document.documentElement.setAttribute('data-theme',t);})();
+</script>
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+:root{
+  --primary:#004c97; --primary-hover:#003a75; --success:#22c55e; --danger:#e74c3c; --warning:#f59e0b;
+  --bg:#f0f2f5; --card-bg:#ffffff; --text:#212529; --text-muted:#6c757d; --border:#ced4da;
+  --cell-closed:#c9d3e0; --cell-open:#ffffff; --cell-hover:#b6c3d4;
+  --n1:#1d4ed8; --n2:#15803d; --n3:#dc2626; --n4:#6d28d9; --n5:#b45309; --n6:#0e7490; --n7:#111827; --n8:#6b7280;
+  --fs-title:22px; --fs-h2:18px; --fs-body:16px; --fs-small:14px; --fs-xs:12px;
+  --cell:32px;
+}
+:root[data-theme="dark"]{
+  --primary:#4a90d9; --primary-hover:#6aa5e3; --success:#4ade80; --danger:#f87171; --warning:#fbbf24;
+  --bg:#14181d; --card-bg:#1f252c; --text:#e8ebee; --text-muted:#9aa4af; --border:#3a444f;
+  --cell-closed:#3a4654; --cell-open:#1a2027; --cell-hover:#4a5868;
+  --n1:#7aa2ff; --n2:#4ade80; --n3:#f87171; --n4:#c4a0ff; --n5:#fbbf24; --n6:#22d3ee; --n7:#e5e7eb; --n8:#9ca3af;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Pretendard','Malgun Gothic',sans-serif;font-size:var(--fs-body);line-height:1.5}
+header{background:var(--primary);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header h1{margin:0;font-size:var(--fs-title);font-weight:700}
+:root[data-theme="dark"] header{background:#0f2f52}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--primary);background:var(--card-bg);color:var(--primary);font:inherit;font-weight:700;cursor:pointer}
+.tab.on{background:var(--primary);color:#fff}
+.card{background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 8px;font-size:var(--fs-h2);font-weight:700}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;border:1px solid var(--primary)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-hover)}
+.btn-secondary{background:var(--card-bg);color:var(--primary)}
+.btn-secondary.on{background:var(--warning);color:#111;border-color:var(--warning)}
+.btn-sm{min-height:40px;padding:0 12px}
+header .btn{border-color:#fff;background:transparent;color:#fff}
+select{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-bg);color:var(--text);font:inherit;font-size:var(--fs-body)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.stat{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-weight:700}
+.stat span.v{font-variant-numeric:tabular-nums}
+#state{padding:4px 12px;border-radius:10px;border:1px solid var(--border)}
+#state.win{color:var(--success);border-color:var(--success)}
+#state.lose{color:var(--danger);border-color:var(--danger)}
+.boardbox{overflow:auto;max-width:100%;padding:4px}
+#board{display:grid;gap:2px;width:max-content;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-touch-callout:none}
+.c{width:var(--cell);height:var(--cell);display:flex;align-items:center;justify-content:center;background:var(--cell-closed);border-radius:4px;font-size:var(--fs-body);font-weight:800;cursor:pointer}
+.c:hover{background:var(--cell-hover)}
+.c.o{background:var(--cell-open);cursor:default}
+.c.flag{color:var(--danger)}
+.c.mine{background:var(--danger);color:#fff}
+.c.wrong{color:var(--danger);text-decoration:line-through}
+.c.hit{outline:3px solid var(--warning)}
+.n1{color:var(--n1)}.n2{color:var(--n2)}.n3{color:var(--n3)}.n4{color:var(--n4)}.n5{color:var(--n5)}.n6{color:var(--n6)}.n7{color:var(--n7)}.n8{color:var(--n8)}
+.muted{color:var(--text-muted);font-size:var(--fs-small)}
+table{border-collapse:collapse;font-size:var(--fs-small)}
+td,th{padding:4px 12px;border-bottom:1px solid var(--border);text-align:left}
+ul.use{margin:0;padding-left:20px}
+ul.use li{margin-bottom:4px}
+@media (max-width:560px){:root{--cell:28px}.wrap{padding:8px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>지뢰찾기</h1>
+  <button class="btn btn-sm tool-theme" id="themeBtn" type="button">🌙 다크모드</button>
+</header>
+<div class="wrap">
+  <div class="tabs">
+    <button class="tab on" data-tab="game" type="button">🎮 게임</button>
+    <button class="tab" data-tab="usage" type="button">📖 사용방법</button>
+  </div>
+
+  <section id="p-game">
+    <div class="card">
+      <div class="bar">
+        <select id="level" aria-label="난이도">
+          <option value="easy">초급 (9×9, 지뢰 10)</option>
+          <option value="mid">중급 (16×16, 지뢰 40)</option>
+          <option value="hard">고급 (30×16, 지뢰 99)</option>
+        </select>
+        <button class="btn btn-primary" id="newBtn" type="button">🔄 새 게임</button>
+        <button class="btn btn-secondary" id="flagBtn" type="button">🚩 깃발 모드: 꺼짐</button>
+      </div>
+      <div class="stat">
+        <span>남은 지뢰 <span class="v" id="left">0</span></span>
+        <span>시간 <span class="v" id="time">0</span>초</span>
+        <span id="state">진행 전</span>
+      </div>
+      <div class="boardbox"><div id="board" role="grid" aria-label="지뢰찾기 판"></div></div>
+    </div>
+    <div class="card">
+      <h2>최고 기록</h2>
+      <table><tbody id="best"></tbody></table>
+    </div>
+  </section>
+
+  <section id="p-usage" hidden>
+    <div class="card">
+      <h2>사용방법</h2>
+      <ul class="use">
+        <li>칸을 누르면 열립니다. 숫자는 그 칸 둘레 8칸에 있는 지뢰 수입니다.</li>
+        <li>지뢰가 없는 칸을 모두 열면 성공, 지뢰 칸을 열면 실패입니다.</li>
+        <li>깃발: PC는 마우스 오른쪽 버튼, 폰은 칸을 길게 누르거나 "깃발 모드"를 켠 뒤 누릅니다.</li>
+        <li>열린 숫자 칸 둘레의 깃발 수가 숫자와 같으면, 그 숫자 칸을 눌러 나머지 칸을 한 번에 엽니다.</li>
+        <li>첫 칸은 항상 안전합니다. 타이머는 첫 칸을 연 뒤 시작합니다.</li>
+        <li>난이도별 최고 기록(가장 짧은 시간)은 이 기기의 브라우저에 저장됩니다.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+'use strict';
+var LEVELS={easy:{r:9,c:9,m:10,name:'초급'},mid:{r:16,c:16,m:40,name:'중급'},hard:{r:16,c:30,m:99,name:'고급'}};
+var $=function(id){return document.getElementById(id);};
+var boardEl=$('board'), G=null, timer=null, flagMode=false;
+
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+
+/* ---------- 게임 상태 ---------- */
+function newGame(){
+  var lv=LEVELS[$('level').value];
+  clearInterval(timer); timer=null;
+  G={R:lv.r,C:lv.c,M:lv.m,key:$('level').value,cells:[],started:false,over:false,won:false,flags:0,opened:0,t0:0,sec:0};
+  for(var i=0;i<G.R*G.C;i++)G.cells.push({m:false,n:0,o:false,f:false});
+  boardEl.style.gridTemplateColumns='repeat('+G.C+',var(--cell))';
+  boardEl.innerHTML='';
+  for(var j=0;j<G.R*G.C;j++){var d=document.createElement('div');d.className='c';d.dataset.i=j;d.setAttribute('role','gridcell');boardEl.appendChild(d);}
+  updateStat(); setState('진행 전','');
+}
+function nbrs(i){
+  var r=Math.floor(i/G.C),c=i%G.C,out=[];
+  for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++){
+    if(!dr&&!dc)continue;var rr=r+dr,cc=c+dc;
+    if(rr>=0&&rr<G.R&&cc>=0&&cc<G.C)out.push(rr*G.C+cc);
+  }
+  return out;
+}
+function place(safe){
+  /* 첫 칸과 그 둘레는 지뢰 금지(둘레를 뺄 자리가 모자라면 첫 칸만 금지) */
+  var ban={};ban[safe]=1;nbrs(safe).forEach(function(k){ban[k]=1;});
+  var pool=[];for(var i=0;i<G.cells.length;i++)if(!ban[i])pool.push(i);
+  if(pool.length<G.M){pool=[];for(var j=0;j<G.cells.length;j++)if(j!==safe)pool.push(j);}
+  for(var k=pool.length-1;k>0;k--){var x=Math.floor(Math.random()*(k+1));var t=pool[k];pool[k]=pool[x];pool[x]=t;}
+  for(var p=0;p<G.M;p++)G.cells[pool[p]].m=true;
+  for(var q=0;q<G.cells.length;q++){var n=0;nbrs(q).forEach(function(z){if(G.cells[z].m)n++;});G.cells[q].n=n;}
+}
+function startTimer(){
+  G.started=true;G.t0=Date.now();
+  timer=setInterval(function(){G.sec=Math.min(999,Math.floor((Date.now()-G.t0)/1000));$('time').textContent=G.sec;},250);
+  setState('진행 중','');
+}
+function reveal(i){
+  var cell=G.cells[i];
+  if(G.over||cell.o||cell.f)return;
+  if(!G.started){place(i);startTimer();}
+  if(cell.m){return lose(i);}
+  var stack=[i];
+  while(stack.length){
+    var k=stack.pop(),ck=G.cells[k];
+    if(ck.o||ck.f)continue;
+    ck.o=true;G.opened++;draw(k);
+    if(ck.n===0)nbrs(k).forEach(function(z){if(!G.cells[z].o&&!G.cells[z].f)stack.push(z);});
+  }
+  if(G.opened===G.cells.length-G.M)win();
+}
+function chord(i){
+  var cell=G.cells[i];
+  if(G.over||!cell.o||cell.n===0)return;
+  var ns=nbrs(i),fl=0;ns.forEach(function(z){if(G.cells[z].f)fl++;});
+  if(fl!==cell.n)return;
+  for(var a=0;a<ns.length&&!G.over;a++){var z=ns[a];if(!G.cells[z].f&&!G.cells[z].o)reveal(z);}
+}
+function toggleFlag(i){
+  var cell=G.cells[i];
+  if(G.over||cell.o)return;
+  cell.f=!cell.f;G.flags+=cell.f?1:-1;draw(i);updateStat();
+}
+function lose(hit){
+  G.over=true;clearInterval(timer);
+  G.cells.forEach(function(c,k){if(c.m||(c.f&&!c.m)){draw(k,k===hit);}});
+  setState('✕ 실패','lose');
+}
+function win(){
+  G.over=true;G.won=true;clearInterval(timer);
+  G.sec=Math.min(999,Math.max(1,Math.floor((Date.now()-G.t0)/1000)));$('time').textContent=G.sec;
+  G.cells.forEach(function(c,k){if(c.m&&!c.f){c.f=true;G.flags++;draw(k);}});
+  updateStat();
+  var prev=parseInt(lsGet('ms_best_'+G.key),10),msg='✓ 성공';
+  if(!prev||G.sec<prev){lsSet('ms_best_'+G.key,String(G.sec));msg+=' (최고 기록 갱신)';}
+  setState(msg,'win');renderBest();
+}
+/* ---------- 그리기 ---------- */
+function draw(i,hit){
+  var c=G.cells[i],el=boardEl.children[i];
+  var cls='c',txt='';
+  if(G.over&&!G.won&&c.f&&!c.m){cls+=' wrong';txt='⚑';}
+  else if(G.over&&!G.won&&c.m&&!c.f){cls+=' o mine'+(hit?' hit':'');txt='✱';}
+  else if(c.o){cls+=' o';if(c.n){cls+=' n'+c.n;txt=c.n;}}
+  else if(c.f){cls+=' flag';txt='⚑';}
+  el.className=cls;el.textContent=txt;
+}
+function updateStat(){$('left').textContent=G.M-G.flags;$('time').textContent=G.sec;}
+function setState(t,cls){var e=$('state');e.textContent=t;e.className=cls||'';}
+function renderBest(){
+  var h='';
+  Object.keys(LEVELS).forEach(function(k){
+    var v=lsGet('ms_best_'+k);
+    h+='<tr><th>'+LEVELS[k].name+'</th><td>'+(v?v+'초':'기록 없음')+'</td></tr>';
+  });
+  $('best').innerHTML=h;
+}
+/* ---------- 입력: 클릭·오른쪽 버튼·길게 누르기 ---------- */
+var press=null;
+function idxOf(t){var e=t.closest?t.closest('.c'):null;return e?parseInt(e.dataset.i,10):-1;}
+boardEl.addEventListener('contextmenu',function(e){e.preventDefault();var i=idxOf(e.target);if(i>=0)toggleFlag(i);});
+boardEl.addEventListener('pointerdown',function(e){
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  var i=idxOf(e.target);if(i<0)return;
+  press={i:i,long:false,x:e.clientX,y:e.clientY};
+  press.tm=setTimeout(function(){if(press){press.long=true;toggleFlag(press.i);}},450);
+});
+boardEl.addEventListener('pointermove',function(e){
+  if(press&&(Math.abs(e.clientX-press.x)>10||Math.abs(e.clientY-press.y)>10)){clearTimeout(press.tm);press=null;}
+});
+['pointercancel','pointerleave'].forEach(function(n){boardEl.addEventListener(n,function(){if(press){clearTimeout(press.tm);press=null;}});});
+boardEl.addEventListener('pointerup',function(e){
+  if(!press)return;
+  clearTimeout(press.tm);var p=press;press=null;
+  if(p.long)return;
+  var i=idxOf(e.target);if(i!==p.i)return;
+  var cell=G.cells[i];
+  if(cell.o){chord(i);return;}
+  if(flagMode)toggleFlag(i);else reveal(i);
+});
+/* ---------- 버튼·탭·테마 ---------- */
+$('newBtn').addEventListener('click',newGame);
+$('level').addEventListener('change',newGame);
+$('flagBtn').addEventListener('click',function(){
+  flagMode=!flagMode;this.textContent='🚩 깃발 모드: '+(flagMode?'켜짐':'꺼짐');
+  this.classList.toggle('on',flagMode);
+});
+Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){
+  b.addEventListener('click',function(){
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===b);});
+    $('p-game').hidden=b.dataset.tab!=='game';$('p-usage').hidden=b.dataset.tab!=='usage';
+  });
+});
+function themeLabel(){var d=document.documentElement.getAttribute('data-theme')==='dark';$('themeBtn').textContent=d?'☀️ 라이트모드':'🌙 다크모드';}
+$('themeBtn').addEventListener('click',function(){
+  var t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',t);lsSet('ms_theme',t);themeLabel();
+});
+themeLabel();renderBest();newGame();
+/* 시험용 노출(화면에는 영향 없음) */
+window.__ms={get G(){return G;},reveal:reveal,toggleFlag:toggleFlag,chord:chord};
+})();
+</script>
+</body>
+</html>
